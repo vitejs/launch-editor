@@ -10,7 +10,7 @@
 
 import fs from 'node:fs'
 import path from 'node:path'
-import colors from 'picocolors'
+import { styleText } from 'node:util'
 import childProcess, { type ChildProcess } from 'node:child_process'
 
 import guessEditor from './guess.ts'
@@ -23,12 +23,12 @@ type ErrorCallback = (fileName: string, errorMessage: string | null) => void
 function wrapErrorCallback(cb?: ErrorCallback): ErrorCallback {
   return (fileName, errorMessage) => {
     console.log()
-    console.log(colors.red('Could not open ' + path.basename(fileName) + ' in the editor.'))
+    console.log(styleText('red', 'Could not open ' + path.basename(fileName) + ' in the editor.'))
     if (errorMessage) {
       if (errorMessage[errorMessage.length - 1] !== '.') {
         errorMessage += '.'
       }
-      console.log(colors.red('The editor process exited with an error: ' + errorMessage))
+      console.log(styleText('red', 'The editor process exited with an error: ' + errorMessage))
     }
     console.log()
     if (cb) cb(fileName, errorMessage)
