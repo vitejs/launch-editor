@@ -1,3 +1,4 @@
+const fs = require('fs')
 const path = require('path')
 const shellQuote = require('shell-quote')
 const childProcess = require('child_process')
@@ -53,10 +54,27 @@ function getEditorFromWindowsProcesses(output) {
 
 function getEditorFromLinuxProcesses(output) {
   const processNames = Object.keys(COMMON_EDITORS_LINUX)
+  const processList = output.split('\n').map((line) => line.trim())
   for (let i = 0; i < processNames.length; i++) {
     const processName = processNames[i]
-    if (output.indexOf(processName) !== -1) {
+    if (processList.includes(processName)) {
       return COMMON_EDITORS_LINUX[processName]
+    }
+  }
+  return undefined
+}
+
+function getEditorFromRemoteCli(env, existsSync) {
+  const askpassNode = env.VSCODE_GIT_ASKPASS_NODE
+  if (!askpassNode) {
+    return undefined
+  }
+  const remoteCliDir = path.join(path.dirname(askpassNode), 'bin', 'remote-cli')
+  const editorNames = new Set(Object.values(COMMON_EDITORS_LINUX))
+  for (const editorName of editorNames) {
+    const remoteCli = path.join(remoteCliDir, editorName)
+    if (existsSync(remoteCli)) {
+      return remoteCli
     }
   }
   return undefined
@@ -106,6 +124,10 @@ function guessEditor(specifiedEditor) {
         return [editor]
       }
     } else if (process.platform === 'linux') {
+      const remoteEditor = getEditorFromRemoteCli(process.env, fs.existsSync)
+      if (remoteEditor !== undefined) {
+        return [remoteEditor]
+      }
       // --no-heading No header line
       // x List all processes owned by you
       // -o comm Need only names column
