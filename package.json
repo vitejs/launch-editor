@@ -5,7 +5,7 @@
     "build": "pnpm -r build",
     "test": "pnpm -r test",
     "typecheck": "tsc --noEmit",
-    "release": "bumpp",
+    "release": "pnpm build && pnpm typecheck && pnpm test && bumpp",
     "lint": "oxlint --fix",
     "format": "oxfmt"
   },
