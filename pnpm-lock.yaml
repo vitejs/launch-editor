@@ -38,9 +38,6 @@ importers:
 
   packages/launch-editor:
     dependencies:
-      picocolors:
-        specifier: ^1.1.1
-        version: 1.1.1
       shell-quote:
         specifier: ^1.10.0
         version: 1.11.0
