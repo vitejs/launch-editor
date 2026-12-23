@@ -10,12 +10,12 @@
     "format": "oxfmt"
   },
   "devDependencies": {
-    "@types/node": "^24.19.2",
+    "@types/node": "^24.19.5",
     "bumpp": "^11.1.0",
-    "lint-staged": "^17.4.1",
-    "oxfmt": "^0.65.0",
-    "oxlint": "^1.80.0",
-    "tsdown": "^0.23.7",
+    "lint-staged": "^17.7.1",
+    "oxfmt": "^0.84.0",
+    "oxlint": "^1.99.0",
+    "tsdown": "^0.23.11",
     "typescript": "^6.0.3",
     "vitest": "^4.1.12",
     "yorkie": "^2.0.0"
@@ -31,7 +31,7 @@
   "engines": {
     "node": "^20.19.0 || >=22.12.0"
   },
-  "packageManager": "pnpm@10.34.5",
+  "packageManager": "pnpm@10.34.10",
   "gitHooks": {
     "pre-commit": "lint-staged"
   }

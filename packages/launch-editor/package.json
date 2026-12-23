@@ -28,7 +28,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "shell-quote": "^1.10.0"
+    "shell-quote": "^1.12.0"
   },
   "devDependencies": {
     "@types/shell-quote": "^1.7.5"
