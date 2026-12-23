@@ -33,6 +33,9 @@
   "devDependencies": {
     "@types/shell-quote": "^1.7.5"
   },
+  "optionalDependencies": {
+    "fast-process-list": "^0.1.0"
+  },
   "engines": {
     "node": "^20.19.0 || >=22.12.0"
   }

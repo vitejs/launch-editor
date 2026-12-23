@@ -1,6 +1,7 @@
 import path from 'node:path'
 import shellQuote from 'shell-quote'
 import childProcess from 'node:child_process'
+import { createRequire } from 'node:module'
 
 // Map from full process name to binary that starts the process
 // We can't just re-use full process name, because it will spawn a new instance
@@ -36,8 +37,30 @@ function getEditorFromMacProcesses(output: string) {
   return undefined
 }
 
-function getEditorFromWindowsProcesses(output: string) {
-  const runningProcesses = output.split('\r\n')
+const require = createRequire(import.meta.url)
+
+function getWindowsProcessPaths(): string[] {
+  try {
+    return require('fast-process-list').getProcessPaths()
+  } catch (ignoreError) {
+    // The optional native addon may be unavailable or fail to enumerate processes.
+  }
+
+  return childProcess
+    .execSync(
+      'powershell -NoProfile -Command "' +
+        '[Console]::OutputEncoding=[Text.Encoding]::UTF8;' +
+        'Get-CimInstance -Query \\"select executablepath from win32_process where executablepath is not null\\" | % { $_.ExecutablePath }' +
+        '"',
+      {
+        stdio: ['pipe', 'pipe', 'ignore'],
+      },
+    )
+    .toString()
+    .split('\r\n')
+}
+
+function getEditorFromWindowsProcesses(runningProcesses: string[]) {
   for (const runningProcess of runningProcesses) {
     const fullProcessPath = runningProcess.trim()
     const shortProcessName = path.win32.basename(fullProcessPath)
@@ -74,7 +97,7 @@ function guessEditor(specifiedEditor?: string): [string | null, ...string[]] {
 
   // We can find out which editor is currently running by:
   // `ps x` on macOS and Linux
-  // `Get-Process` on Windows
+  // `fast-process-list` or PowerShell on Windows
   try {
     if (process.platform === 'darwin') {
       const output = childProcess.execSync('ps x -o comm=', {
@@ -86,17 +109,7 @@ function guessEditor(specifiedEditor?: string): [string | null, ...string[]] {
         return [editor]
       }
     } else if (process.platform === 'win32') {
-      const output = childProcess.execSync(
-        'powershell -NoProfile -Command "' +
-          '[Console]::OutputEncoding=[Text.Encoding]::UTF8;' +
-          'Get-CimInstance -Query \\"select executablepath from win32_process where executablepath is not null\\" | % { $_.ExecutablePath }' +
-          '"',
-        {
-          encoding: 'utf8',
-          stdio: ['pipe', 'pipe', 'ignore'],
-        },
-      )
-      const editor = getEditorFromWindowsProcesses(output)
+      const editor = getEditorFromWindowsProcesses(getWindowsProcessPaths())
       if (editor !== undefined) {
         return [editor]
       }
