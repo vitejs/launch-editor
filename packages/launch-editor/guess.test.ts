@@ -1,6 +1,9 @@
-import { describe, expect, test } from 'vitest'
+import childProcess from 'node:child_process'
+import fs from 'node:fs'
+import path from 'node:path'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 
-import {
+import guessEditor, {
   getEditorFromMacProcesses,
   getEditorFromWindowsProcesses,
   getEditorFromLinuxProcesses,
@@ -61,13 +64,60 @@ describe('getEditorFromLinuxProcesses', () => {
     expect(getEditorFromLinuxProcesses(output)).toBe('subl')
   })
 
-  test('matches code-insiders before code due to key order', () => {
+  test('matches code-insiders', () => {
     const output = ['systemd', 'code-insiders'].join('\n')
     expect(getEditorFromLinuxProcesses(output)).toBe('code-insiders')
+  })
+
+  test('matches whole process names', () => {
+    expect(getEditorFromLinuxProcesses('systemd\n  cursor\nvscode-server')).toBe('cursor')
+    expect(getEditorFromLinuxProcesses('systemd\nvscode-server')).toBeUndefined()
   })
 
   test('returns undefined when no editor is running', () => {
     const output = ['systemd', 'bash', 'sshd'].join('\n')
     expect(getEditorFromLinuxProcesses(output)).toBeUndefined()
+  })
+})
+
+describe('guessEditor on Linux', () => {
+  const server = path.resolve('cursor-server')
+  const cli = path.join(server, 'bin', 'remote-cli', 'cursor')
+
+  beforeEach(() => {
+    vi.stubGlobal('process', Object.create(process, { platform: { value: 'linux' } }))
+    vi.stubEnv('LAUNCH_EDITOR', undefined)
+    vi.stubEnv('VSCODE_GIT_ASKPASS_NODE', path.join(server, 'node'))
+    vi.spyOn(childProcess, 'execSync').mockReturnValue('systemd\ncode')
+    vi.spyOn(fs, 'existsSync').mockImplementation((file) => file === cli)
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+    vi.unstubAllEnvs()
+    vi.unstubAllGlobals()
+  })
+
+  test('prefers the session CLI over a running editor', () => {
+    expect(guessEditor()).toEqual([cli])
+    expect(childProcess.execSync).not.toHaveBeenCalled()
+  })
+
+  test('falls back to process detection when the remote CLI is missing', () => {
+    vi.mocked(fs.existsSync).mockReturnValue(false)
+    expect(guessEditor()).toEqual(['code'])
+  })
+
+  test('ignores relative askpass paths', () => {
+    vi.stubEnv('VSCODE_GIT_ASKPASS_NODE', 'node')
+    expect(guessEditor()).toEqual(['code'])
+    expect(fs.existsSync).not.toHaveBeenCalled()
+  })
+
+  test('respects explicit editor settings before looking for a remote CLI', () => {
+    vi.stubEnv('LAUNCH_EDITOR', 'vim')
+    expect(guessEditor()).toEqual(['vim'])
+    expect(guessEditor('emacs')).toEqual(['emacs'])
+    expect(fs.existsSync).not.toHaveBeenCalled()
   })
 })

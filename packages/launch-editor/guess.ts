@@ -1,3 +1,4 @@
+import fs from 'node:fs'
 import path from 'node:path'
 import shellQuote from 'shell-quote'
 import childProcess from 'node:child_process'
@@ -50,12 +51,25 @@ function getEditorFromWindowsProcesses(output: string) {
 }
 
 function getEditorFromLinuxProcesses(output: string) {
+  const processes = new Set(output.split('\n').map((line) => line.trim()))
   for (const [processName, editor] of Object.entries(COMMON_EDITORS_LINUX)) {
-    if (output.includes(processName)) {
+    if (processes.has(processName)) {
       return editor
     }
   }
   return undefined
+}
+
+function getRemoteEditor() {
+  const node = process.env.VSCODE_GIT_ASKPASS_NODE
+  if (!node || !path.isAbsolute(node)) return
+
+  // In WSL the editor runs on the host, but the session CLI is next to the server's node binary.
+  const dir = path.join(path.dirname(node), 'bin', 'remote-cli')
+  for (const editor of new Set(Object.values(COMMON_EDITORS_LINUX))) {
+    const cli = path.join(dir, editor)
+    if (fs.existsSync(cli)) return cli
+  }
 }
 
 function guessEditor(specifiedEditor?: string): [string | null, ...string[]] {
@@ -101,6 +115,9 @@ function guessEditor(specifiedEditor?: string): [string | null, ...string[]] {
         return [editor]
       }
     } else if (process.platform === 'linux') {
+      const remoteEditor = getRemoteEditor()
+      if (remoteEditor) return [remoteEditor]
+
       // --no-heading No header line
       // x List all processes owned by you
       // -o comm Need only names column
