@@ -1,4 +1,5 @@
 import path from 'node:path'
+import fs from 'node:fs'
 import shellQuote from 'shell-quote'
 import childProcess from 'node:child_process'
 
@@ -9,29 +10,55 @@ import COMMON_EDITORS_MACOS from './editor-info/macos.ts'
 import COMMON_EDITORS_LINUX from './editor-info/linux.ts'
 import COMMON_EDITORS_WIN from './editor-info/windows.ts'
 
-function getEditorFromMacProcesses(output: string) {
+function isExecutable(editor: string) {
+  const candidates = editor.includes('/')
+    ? [editor]
+    : (process.env.PATH ?? '/usr/bin:/bin')
+        .split(path.delimiter)
+        .map((dir) => (dir ? `${dir}/${editor}` : editor))
+  return candidates.some((candidate) => {
+    try {
+      fs.accessSync(candidate, fs.constants.X_OK)
+      return fs.statSync(candidate).isFile()
+    } catch {
+      return false
+    }
+  })
+}
+
+function getEditorFromMacProcesses(output: string, available = isExecutable) {
   const processList = output.split('\n')
+  let missingCommand = false
   for (const [processName, editor] of Object.entries(COMMON_EDITORS_MACOS)) {
     // Find editor by exact match.
     if (processList.includes(processName)) {
-      return editor
+      if (available(editor)) return editor
+      if (processName !== editor) {
+        missingCommand = true
+        continue
+      }
     }
     const processNameWithoutApplications = processName.replace('/Applications', '')
     // Find editor installation not in /Applications.
     if (output.includes(processNameWithoutApplications)) {
       // Use the CLI command if one is specified
       if (processName !== editor) {
-        return editor
+        if (available(editor)) return editor
+        missingCommand = true
+        continue
       }
       // Use a partial match to find the running process path.  If one is found, use the
       // existing path since it can be running from anywhere.
-      const runningProcess = processList.find((procName) =>
-        procName.endsWith(processNameWithoutApplications),
+      const runningProcess = processList.find(
+        (procName) => procName.endsWith(processNameWithoutApplications) && available(procName),
       )
       if (runningProcess !== undefined) {
         return runningProcess
       }
     }
+  }
+  if (missingCommand && !process.env.VISUAL && !process.env.EDITOR && available('code')) {
+    return 'code'
   }
   return undefined
 }
