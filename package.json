@@ -10,7 +10,7 @@
     "format": "oxfmt"
   },
   "devDependencies": {
-    "@types/node": "^24.19.5",
+    "@types/node": "^26.6.12",
     "bumpp": "^12.3.0",
     "lint-staged": "^17.7.1",
     "oxfmt": "^0.84.0",
